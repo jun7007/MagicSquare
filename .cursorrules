@@ -1,0 +1,69 @@
+# MagicSquare — Cursor Rules (초안)
+
+## 프로젝트
+4×4 부분 마방진 학습용 검증 도구. MVP는 `validate_lines` 한 함수부터 TDD로 구현한다.
+상세 계약: `docs/PRD.md`, `README.md` 참고.
+
+## 도메인 상수
+- 격자: 4×4 고정
+- 빈칸: `0` (`None`·`np.nan` 금지)
+- 채워진 칸: `1`~`16` (각 숫자는 최대 한 번 — MVP `validate_lines`는 중복 미검사)
+- **마법 상수 SSOT:** `src/constants.py`의 `MAGIC_CONSTANT = 34` 한 곳만 정의. 테스트·구현에서 리터럴 `34` 반복 금지.
+
+## 10선 식별자
+| ID | index | 범위 |
+|----|-------|------|
+| R1~R4 | 0~3 | `grid[i][*]` |
+| C1~C4 | 0~3 | `grid[*][j]` |
+| D1 | — | `(0,0)(1,1)(2,2)(3,3)` |
+| D2 | — | `(0,3)(1,2)(2,1)(3,0)` |
+
+MVP `validate_lines` 범위: **R1~R4, C1~C4** (8선). D1·D2는 후속 `validate_diagonals`.
+**`pass`여도 D1/D2 오류는 무시** — 행·열만 맞으면 `pass` (대각선은 별도 함수).
+
+## API — `validate_lines`
+```python
+# src/validate_lines.py
+def validate_lines(grid: list[list[int]]) -> dict:
+    ...
+```
+
+**반환 계약**
+```python
+{
+    "status": "pass" | "fail" | "incomplete",
+    "magic_constant": MAGIC_CONSTANT,  # 항상 34
+    "failed_lines": [...],             # pass·incomplete 시 []
+}
+```
+
+**합 계산:** `sum(row)` / `sum(col)`만 사용 (`0`은 합에 0 기여).
+
+**줄 단위:** `complete` = 해당 줄에 `0` 없음. `complete==False` → `ok` 판정 없음(`None`).
+
+**`status` 우선순위:** `fail` > `pass` > `incomplete`
+- `fail`: `complete`인 행/열 중 합 ≠ `MAGIC_CONSTANT`
+- `pass`: 16칸 모두 채움, R1~R4·C1~C4 합 = `MAGIC_CONSTANT` (**≠ 완전 마방진**, 대각선·중복 미검)
+- `incomplete`: `0`이 남음(전부 `0` 포함), `complete`인 줄에 오류 없음 (**≠ 미완성 줄 무오류 증명**)
+
+**`failed_lines`:** `status == "fail"`일 때만 비어 있지 않음. 항목: `{"kind": "row"|"col", "index": int, "sum": int}`
+
+**입력 검증:** 4×4·`int`·`0<=v<=16` 위반 시 `ValueError`/`TypeError` (status 반환 없음)
+
+## TDD 사이클 (엄격)
+1. **RED** — `tests/test_*.py`만 수정. 실패하는 테스트 추가.
+2. **GREEN** — `src/`만 수정. 테스트 통과에 필요한 최소 구현.
+3. **REFACTOR** — 동작 유지하며 정리. 테스트는 그대로 통과.
+
+**RED 금지:** `src/` 수정·스텁·`...` placeholder, assert 완화, `@pytest.mark.skip`, `xfail`, 기대값 변경, 실패 테스트 삭제·주석 처리, `conftest`·`pyproject.toml` 수정, pytest 부분 실행(`-k` 등)으로 실패 숨김, `tests/`에 프로덕션 구현 작성.
+
+**검증 명령:** `pytest` 전체 (설정: `pyproject.toml`, `pythonpath = ["src"]`)
+
+## AI 응답 규칙
+- **언어:** 한국어
+- **TDD 작업 시 첫 줄:** `Phase: RED` | `Phase: GREEN` | `Phase: REFACTOR` 선언
+- 변경 범위 최소화. 기존 `src/`·`tests/` 스타일 유지.
+- 요청 없는 파일·문서 생성 금지.
+
+## Git
+- `git commit`·`git push`는 **사용자가 명시적으로 요청할 때만** 수행한다.
